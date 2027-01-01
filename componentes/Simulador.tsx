@@ -7,6 +7,7 @@ import { useMemo, useRef, useState } from 'react'
 import { CAPACIDADE_DO_TELHADO, SOL_DE_SOBRA } from '@/cena/cenaSolar'
 import {
   CONSUMO_MINIMO,
+  arredondarCurto,
   formatarNumero,
   formatarReais,
   formatarReaisCurto,
@@ -32,6 +33,8 @@ const LIGACOES: { id: Ligacao; nome: string; fases: number }[] = [
 const ATALHOS = [200, 400, 800, 1500]
 const CONTA_MINIMA = 80
 const CONTA_MAXIMA = 2000
+const TARIFA_MINIMA = 0.3
+const TARIFA_MAXIMA = 2
 
 const relogio = (hora: number) => {
   const minutos = Math.round((6 + hora * 12) * 60)
@@ -92,6 +95,8 @@ export function Simulador() {
   const [uf, setUf] = useState<string>(EMPRESA.uf)
   const [ligacao, setLigacao] = useState<Ligacao>('bi')
   const [tarifaInformada, setTarifaInformada] = useState<number | null>(null)
+  // O que a pessoa está digitando na tarifa; fora da digitação, o campo mostra o valor em uso
+  const [tarifaDigitada, setTarifaDigitada] = useState<string | null>(null)
   const [hora, setHora] = useState(0.5)
   const [pose, setPose] = useState(0)
   const [dentro, setDentro] = useState(true)
@@ -166,12 +171,14 @@ export function Simulador() {
   const textoDosPaineis = s.paineis === 1 ? '1 painel' : `${s.paineis} painéis`
   const contaNoTrilho = Math.min(CONTA_MAXIMA, Math.max(CONTA_MINIMA, conta))
   const fim = pontos[pontos.length - 1]
+  // A diferença sai dos dois totais como aparecem na tela, para a subtração de quem lê dar o mesmo número
+  const diferencaEmVidaUtil = arredondarCurto(fim.semSolar) - arredondarCurto(fim.comSolar)
 
   const parcela = prazo ? parcelaDoFinanciamento(s.investimento, prazo, PREMISSAS.jurosAoMes) : 0
   const diferenca = parcela - s.economiaMensal
 
   const mudarTarifa = (valor: number) => {
-    const limitada = Math.round(Math.min(2, Math.max(0.3, valor)) * 100) / 100
+    const limitada = Math.round(Math.min(TARIFA_MAXIMA, Math.max(TARIFA_MINIMA, valor)) * 100) / 100
     setTarifaInformada(Math.abs(limitada - local.tarifa) < 0.001 ? null : limitada)
   }
 
@@ -194,10 +201,14 @@ export function Simulador() {
     `Olá! Fiz uma simulação no site da ${EMPRESA.nome}.`,
     nome.trim() ? `Meu nome é ${nome.trim()}.` : '',
     `Conta de luz: ${formatarReais(conta)} por mês (${local.nome}, ligação ${nomeDaLigacao}).`,
-    `Sistema simulado: ${textoDosPaineis}, ${formatarNumero(s.potencia, 2)} kWp.`,
-    `Economia estimada: ${formatarReais(s.economiaMensal)} por mês.`,
-    semSistema ? '' : prazo ? `Quero pagar em ${prazo} vezes.` : 'Quero pagar à vista.',
-    'Quero receber um orçamento.',
+    ...(semSistema
+      ? ['O simulador não indicou painéis para essa conta, mas quero conversar com um consultor.']
+      : [
+          `Sistema simulado: ${textoDosPaineis}, ${formatarNumero(s.potencia, 2)} kWp.`,
+          `Economia estimada: ${formatarReais(s.economiaMensal)} por mês.`,
+          prazo ? `Quero pagar em ${prazo} vezes.` : 'Quero pagar à vista.',
+          'Quero receber um orçamento.',
+        ]),
   ]
     .filter(Boolean)
     .join('\n')
@@ -286,6 +297,7 @@ export function Simulador() {
                     onChange={(evento) => {
                       setUf(evento.target.value)
                       setTarifaInformada(null)
+                      setTarifaDigitada(null)
                     }}
                   >
                     {LOCAIS.map((item) => (
@@ -326,31 +338,65 @@ export function Simulador() {
             <div className="tarifa">
               <label htmlFor="tarifa">Preço do kWh</label>
               <div className="passador">
-                <button type="button" aria-label="Diminuir a tarifa em um centavo" onClick={() => mudarTarifa(tarifa - 0.01)}>
+                <button
+                  type="button"
+                  aria-label="Diminuir a tarifa em um centavo"
+                  disabled={tarifa <= TARIFA_MINIMA}
+                  onClick={() => {
+                    setTarifaDigitada(null)
+                    mudarTarifa(tarifa - 0.01)
+                  }}
+                >
                   −
                 </button>
                 <span>R$</span>
                 <input
                   id="tarifa"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min={0.3}
-                  max={2}
-                  step={0.01}
-                  value={tarifa}
+                  autoComplete="off"
+                  maxLength={4}
+                  value={tarifaDigitada ?? formatarNumero(tarifa, 2)}
+                  onFocus={(evento) => evento.target.select()}
                   onChange={(evento) => {
-                    const valor = Number(evento.target.value)
+                    // Aceita vírgula ou ponto; o valor só passa a valer quando está dentro da faixa
+                    const texto = evento.target.value.replace(/[^\d.,]/g, '')
+                    setTarifaDigitada(texto)
+                    const valor = Number(texto.replace(',', '.'))
+                    if (valor >= TARIFA_MINIMA && valor <= TARIFA_MAXIMA) mudarTarifa(valor)
+                  }}
+                  onBlur={() => {
+                    const valor = Number((tarifaDigitada ?? '').replace(',', '.'))
                     if (valor > 0) mudarTarifa(valor)
+                    setTarifaDigitada(null)
+                  }}
+                  onKeyDown={(evento) => {
+                    if (evento.key === 'Enter') evento.currentTarget.blur()
                   }}
                 />
-                <button type="button" aria-label="Aumentar a tarifa em um centavo" onClick={() => mudarTarifa(tarifa + 0.01)}>
+                <button
+                  type="button"
+                  aria-label="Aumentar a tarifa em um centavo"
+                  disabled={tarifa >= TARIFA_MAXIMA}
+                  onClick={() => {
+                    setTarifaDigitada(null)
+                    mudarTarifa(tarifa + 0.01)
+                  }}
+                >
                   +
                 </button>
               </div>
               {tarifaInformada === null ? (
                 <p className="dica">Média do estado. O valor exato está na sua conta de luz.</p>
               ) : (
-                <button type="button" className="tarifa-volta" onClick={() => setTarifaInformada(null)}>
+                <button
+                  type="button"
+                  className="tarifa-volta"
+                  onClick={() => {
+                    setTarifaDigitada(null)
+                    setTarifaInformada(null)
+                  }}
+                >
                   Voltar à média de {local.uf}
                 </button>
               )}
@@ -358,7 +404,9 @@ export function Simulador() {
 
             <a className="previa" href="#sistema">
               <span className="previa-numeros" aria-live="polite">
-                {semSistema ? (
+                {conta === 0 ? (
+                  <>Informe o valor da conta para ver o sistema</>
+                ) : semSistema ? (
                   <>Essa conta já está perto do mínimo que a distribuidora cobra</>
                 ) : (
                   <>
@@ -412,10 +460,10 @@ export function Simulador() {
                 <div className="cobertura">
                   <p>
                     <span>Do seu consumo, os painéis cobrem</span>
-                    <strong>{formatarNumero(Math.min(100, (s.geracao / s.consumo) * 100))}%</strong>
+                    <strong>{Math.min(99, Math.round(s.cobertura * 100))}%</strong>
                   </p>
                   <div className="cobertura-trilho" aria-hidden="true">
-                    <i style={{ width: `${Math.min(100, (s.geracao / s.consumo) * 100)}%` }} />
+                    <i style={{ width: `${s.cobertura * 100}%` }} />
                   </div>
                   <p className="nota">
                     O resto é o consumo mínimo de {CONSUMO_MINIMO[ligacao]} kWh, que a distribuidora cobra de qualquer
@@ -518,7 +566,7 @@ export function Simulador() {
                 </li>
                 <li className="total-ganho">
                   <span>Diferença a seu favor</span>
-                  <strong>{formatarReaisCurto(s.ganhoNaVidaUtil)}</strong>
+                  <strong>{formatarReaisCurto(diferencaEmVidaUtil)}</strong>
                 </li>
               </ul>
               <p className="nota">
@@ -604,17 +652,19 @@ export function Simulador() {
               </li>
               <li>
                 <span>Sistema</span>
-                <strong>{textoDosPaineis}</strong>
+                <strong>{semSistema ? 'Sem indicação de painéis' : textoDosPaineis}</strong>
               </li>
-              <li>
-                <span>Economia</span>
-                <strong>{formatarReais(s.economiaMensal)} por mês</strong>
-              </li>
+              {!semSistema && (
+                <li>
+                  <span>Economia</span>
+                  <strong>{formatarReais(s.economiaMensal)} por mês</strong>
+                </li>
+              )}
             </ul>
             <form className="ficha" onSubmit={(evento) => evento.preventDefault()}>
               <div className="campo">
                 <label htmlFor="nome">Seu nome (opcional)</label>
-                <input id="nome" type="text" autoComplete="given-name" value={nome} onChange={(e) => setNome(e.target.value)} />
+                <input id="nome" type="text" autoComplete="given-name" maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} />
               </div>
               <a className="botao botao-whatsapp botao-largo" href={linkDoWhatsapp} target="_blank" rel="noopener noreferrer">
                 Pedir orçamento pelo WhatsApp

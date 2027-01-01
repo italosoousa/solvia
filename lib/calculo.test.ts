@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatarReaisCurto, formatarRetorno, parcelaDoFinanciamento, projetar, simular } from './calculo'
+import { arredondarCurto, formatarReaisCurto, formatarRetorno, parcelaDoFinanciamento, projetar, simular } from './calculo'
 
 const casa = { conta: 450, tarifa: 0.9, sol: 5, ligacao: 'bi' as const }
 
@@ -17,10 +17,49 @@ describe('simular', () => {
 
   it('não conta como economia a energia que passa do consumo compensável', () => {
     const s = simular(casa)
-    // aproveita 450 kWh (não os 462 gerados): 450 × 0,90 × 0,92 = 372,60
-    expect(s.economiaMensal).toBeCloseTo(372.6)
-    expect(s.contaNova).toBeCloseTo(77.4)
-    expect(s.reducao).toBeCloseTo(0.828)
+    // aproveita 450 kWh (não os 462 gerados): 450 × 0,90 × 0,92 = 372,60, que vira R$ 373
+    expect(s.economiaMensal).toBe(373)
+    expect(s.contaNova).toBe(77)
+    expect(s.reducao).toBeCloseTo(373 / 450)
+  })
+
+  it('mostra como cobertura só o consumo que dá para compensar', () => {
+    // 450 dos 500 kWh: os outros 50 são o consumo mínimo da ligação bifásica
+    expect(simular(casa).cobertura).toBeCloseTo(0.9)
+  })
+
+  it('fecha a conta em reais inteiros: conta nova + economia = conta de hoje', () => {
+    for (const conta of [80, 137, 450, 999, 2000, 9999]) {
+      for (const tarifa of [0.3, 0.8, 0.88, 1.12, 2]) {
+        const s = simular({ conta, tarifa, sol: 5.3, ligacao: 'bi' })
+        expect(Number.isInteger(s.economiaMensal)).toBe(true)
+        expect(s.contaNova + s.economiaMensal).toBe(conta)
+        for (const valor of Object.values(s)) if (valor !== null) expect(Number.isFinite(valor)).toBe(true)
+      }
+    }
+  })
+
+  it('não recomenda um sistema que não se paga na vida útil', () => {
+    // 80 / 0,78 = 102,6 kWh; só 2,6 kWh passam do mínimo da ligação trifásica: um painel nunca se pagaria
+    const s = simular({ conta: 80, tarifa: 0.78, sol: 5.3, ligacao: 'tri' })
+    expect(s.paineis).toBe(0)
+    expect(s.economiaMensal).toBe(0)
+    expect(s.investimento).toBe(0)
+    expect(s.contaNova).toBe(80)
+    expect(s.ganhoNaVidaUtil).toBe(0)
+  })
+
+  it('sempre que recomenda painéis, o ganho na vida útil é positivo', () => {
+    for (const conta of [80, 90, 120, 200, 450, 2000, 9999]) {
+      for (const ligacao of ['mono', 'bi', 'tri'] as const) {
+        const s = simular({ conta, tarifa: 0.88, sol: 5.3, ligacao })
+        if (s.paineis > 0) {
+          expect(s.retorno).not.toBeNull()
+          expect(s.ganhoNaVidaUtil).toBeGreaterThan(0)
+          expect(s.economiaMensal).toBeGreaterThan(0)
+        }
+      }
+    }
   })
 
   it('estima investimento e retorno', () => {
@@ -108,5 +147,14 @@ describe('formatarReaisCurto', () => {
     expect(formatarReaisCurto(296_400)).toBe('R$ 296 mil')
     expect(formatarReaisCurto(1_240_000)).toBe('R$ 1,2 milhão')
     expect(formatarReaisCurto(2_600_000)).toBe('R$ 2,6 milhões')
+  })
+
+  it('arredonda como o texto curto, para a diferença bater com os dois totais da tela', () => {
+    expect(arredondarCurto(296_400)).toBe(296_000)
+    expect(arredondarCurto(60_700)).toBe(61_000)
+    expect(arredondarCurto(1_240_000)).toBe(1_200_000)
+    expect(arredondarCurto(8_400.4)).toBe(8_400)
+    // 296 mil − 61 mil = 235 mil, e não os 236 mil da diferença exata
+    expect(formatarReaisCurto(arredondarCurto(296_400) - arredondarCurto(60_700))).toBe('R$ 235 mil')
   })
 })

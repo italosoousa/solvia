@@ -25,7 +25,9 @@ export interface Simulacao {
   geracao: number
   /** Área de telhado ocupada, em m². */
   area: number
-  /** Economia no primeiro ano, em reais por mês. */
+  /** Parte do consumo que os painéis compensam, de 0 a 1. O resto é o consumo mínimo. */
+  cobertura: number
+  /** Economia no primeiro ano, em reais inteiros por mês: o mesmo valor vale para todas as contas seguintes. */
   economiaMensal: number
   /** Quanto a conta passa a custar, em reais por mês. */
   contaNova: number
@@ -56,7 +58,8 @@ export function simular({ conta, tarifa, sol, ligacao }: Entrada): Simulacao {
   const geracao = potencia * geracaoPorKwp
   const aproveitada = Math.min(geracao, compensavel)
 
-  const economiaMensal = aproveitada * tarifa * PREMISSAS.aproveitamento
+  // Em reais inteiros, como aparece na tela: assim conta nova, economia do ano e parcelas fecham entre si
+  const economiaMensal = Math.round(aproveitada * tarifa * PREMISSAS.aproveitamento)
   const investimento = potencia * precoPorKwp(potencia)
 
   // Ano a ano: a tarifa sobe e os painéis geram um pouco menos
@@ -71,12 +74,32 @@ export function simular({ conta, tarifa, sol, ligacao }: Entrada): Simulacao {
     acumulado += doAno
   }
 
+  // Sistema que não se paga na vida útil (conta colada no mínimo) não é recomendado
+  if (retorno === null) {
+    return {
+      consumo,
+      paineis: 0,
+      potencia: 0,
+      geracao: 0,
+      area: 0,
+      cobertura: 0,
+      economiaMensal: 0,
+      contaNova: conta,
+      reducao: 0,
+      investimento: 0,
+      retorno: null,
+      ganhoNaVidaUtil: 0,
+      co2PorAno: 0,
+    }
+  }
+
   return {
     consumo,
     paineis,
     potencia,
     geracao,
     area: paineis * PREMISSAS.areaDoPainel,
+    cobertura: consumo > 0 ? aproveitada / consumo : 0,
     economiaMensal,
     contaNova: Math.max(0, conta - economiaMensal),
     reducao: conta > 0 ? economiaMensal / conta : 0,
@@ -134,6 +157,12 @@ export function projetar(conta: number, s: Pick<Simulacao, 'economiaMensal' | 'i
     pontos.push({ ano, semSolar, comSolar })
   }
   return pontos
+}
+
+/** O valor como formatarReaisCurto o mostra: milhares inteiros ou décimos de milhão. */
+export function arredondarCurto(valor: number): number {
+  const passo = valor >= 999_500 ? 100_000 : valor >= 10_000 ? 1000 : 1
+  return Math.round(valor / passo) * passo
 }
 
 /** "R$ 296 mil", "R$ 1,2 milhão": para valores grandes em pouco espaço. */
