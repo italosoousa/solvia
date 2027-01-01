@@ -44,6 +44,8 @@ const FRENTE = FUNDO / 2
 const SUBIDA = 1.5
 const MEIA_AGUA = 3.95
 const COLUNAS = 9
+/** O poste fica fora da cerca, ao lado da casa: na abertura em tela larga ele aparece à direita do título e da ficha. */
+const POSTE_Z = 3
 
 const material = (cor: number, aspereza = 0.8, metal = 0) =>
   new THREE.MeshStandardMaterial({ color: cor, roughness: aspereza, metalness: metal })
@@ -376,23 +378,27 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
   caixa(0.2, 0.55, 0.42, escuro, 0, -0.05, -0.75, inversor)
 
   const poste = new THREE.Group()
-  poste.position.set(-14.4, 0, -9.6)
+  poste.position.set(-14.4, 0, POSTE_Z)
   mundo.add(poste)
   const madeiraDoPoste = material(0x6b5644, 0.9)
   por(new THREE.CylinderGeometry(0.13, 0.17, 7.4, 10), madeiraDoPoste, 0, 3.7, 0, poste)
   caixa(2.2, 0.14, 0.14, madeiraDoPoste, 0, 6.9, 0, poste)
   const fio = material(0x1c1f24, 0.6)
-  for (const z of [-0.9, 0, 0.9]) {
-    const cabo = por(new THREE.CylinderGeometry(0.025, 0.025, 200, 5), fio, -114.4, 7.02, -9.6 + z)
+  // Os cabos da rua têm material próprio: na abertura em tela larga eles somem (ver o laço de desenho)
+  const fioDaRua = material(0x1c1f24, 0.6)
+  fioDaRua.transparent = true
+  const cabosDaRua = [-0.9, 0, 0.9].map((z) => {
+    const cabo = por(new THREE.CylinderGeometry(0.025, 0.025, 200, 5), fioDaRua, -114.4, 7.02, POSTE_Z + z)
     cabo.rotation.z = Math.PI / 2
     cabo.castShadow = false
-  }
+    return cabo
+  })
   // Ramal: do poste até o medidor, na lateral da casa
   const ramal = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-LARGURA / 2 - 0.1, 1.75, 2.15),
     new THREE.Vector3(-LARGURA / 2 - 0.12, 2.75, 2.15),
-    new THREE.Vector3(-9.6, 4.3, -3.2),
-    new THREE.Vector3(-14.4, 6.85, -9.6),
+    new THREE.Vector3(-9.6, 4.5, POSTE_Z - 0.6),
+    new THREE.Vector3(-14.4, 6.85, POSTE_Z),
   ])
   por(new THREE.TubeGeometry(ramal, 32, 0.03, 5), fio, 0, 0, 0).castShadow = false
   // Descida: do telhado até o inversor
@@ -611,6 +617,7 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
   definirHora(0.5)
 
   // ---------- Tamanho e laço de desenho ----------
+  let telaLarga = false
   const ajustarTamanho = () => {
     const largura = canvas.clientWidth
     const alturaDaTela = canvas.clientHeight
@@ -620,6 +627,7 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
     // A câmera se afasta até a casa e o jardim caberem, em tela larga ou estreita
     const vertical = THREE.MathUtils.degToRad(camera.fov)
     const larga = largura > TELA_LARGA
+    telaLarga = larga
     if (larga) camera.setViewOffset(largura, alturaDaTela, -largura * (1 - PARTE_LIVRE) * 0.5, 0, largura, alturaDaTela)
     else camera.clearViewOffset()
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * camera.aspect * (larga ? PARTE_LIVRE : 1))
@@ -638,6 +646,7 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
   observadorDeVisibilidade.observe(canvas)
 
   let fluxo = 0
+  let primeiroQuadro = true
   let anterior = performance.now() / 1000
   const desenhar = () => {
     if (!naTela || document.hidden) return
@@ -676,6 +685,13 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
         if (nuvem.position.x > 190) nuvem.position.x = -190
       })
     }
+
+    // Na abertura em tela larga o título fica sobre o céu, à esquerda, na altura em que os cabos da rua cruzam a
+    // tela: eles só aparecem quando a câmera sai dali, e o poste fica com o ramal da casa
+    const fioVisivel = telaLarga && pose === POSES[0] ? 0 : 1
+    fioDaRua.opacity = primeiroQuadro || menosMovimento ? fioVisivel : fioDaRua.opacity + (fioVisivel - fioDaRua.opacity) * (1 - Math.exp(-passo * 5))
+    for (const cabo of cabosDaRua) cabo.visible = fioDaRua.opacity > 0.01
+    primeiroQuadro = false
 
     // Sem painel ou sem sol, não desce energia; com sol de sobra, ela segue para a rede
     const gerando = mostrados > 0 ? altura : 0

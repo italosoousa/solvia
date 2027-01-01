@@ -12,6 +12,7 @@ import {
   formatarReais,
   formatarReaisCurto,
   formatarRetorno,
+  lerReais,
   parcelaDoFinanciamento,
   projetar,
   type PontoDaProjecao,
@@ -277,6 +278,12 @@ export function Simulador() {
                     // "450,50" colado vale 450: só a parte inteira entra na conta
                     setConta(Math.min(9999, Number(evento.target.value.split(',')[0].replace(/\D/g, '')) || 0))
                   }
+                  onPaste={(evento) => {
+                    // Valor colado pode vir com ponto nos centavos ("450.50"): é lido inteiro, e não dígito a dígito
+                    evento.preventDefault()
+                    nosCentavos.current = false
+                    setConta(Math.min(9999, lerReais(evento.clipboardData.getData('text'))))
+                  }}
                   onBlur={() => {
                     nosCentavos.current = false
                     setConta((valor) => Math.max(CONTA_MINIMA, valor))
@@ -380,6 +387,14 @@ export function Simulador() {
                     setTarifaDigitada(texto)
                     const valor = Number(texto.replace(',', '.'))
                     if (valor >= TARIFA_MINIMA && valor <= TARIFA_MAXIMA) mudarTarifa(valor)
+                  }}
+                  onPaste={(evento) => {
+                    // "R$ 1,05" colado não cabe nos quatro caracteres do campo: vale o número que veio dentro
+                    const achado = evento.clipboardData.getData('text').match(/\d+(?:[.,]\d+)?/)
+                    evento.preventDefault()
+                    if (!achado) return
+                    setTarifaDigitada(null)
+                    mudarTarifa(Number(achado[0].replace(',', '.')))
                   }}
                   onBlur={() => {
                     const valor = Number((tarifaDigitada ?? '').replace(',', '.'))

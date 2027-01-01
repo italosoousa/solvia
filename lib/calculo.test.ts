@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arredondarCurto, formatarReaisCurto, formatarRetorno, parcelaDoFinanciamento, projetar, simular } from './calculo'
+import { arredondarCurto, formatarReaisCurto, formatarRetorno, lerReais, parcelaDoFinanciamento, projetar, simular } from './calculo'
 
 const casa = { conta: 450, tarifa: 0.9, sol: 5, ligacao: 'bi' as const }
 
@@ -156,5 +156,17 @@ describe('formatarReaisCurto', () => {
     expect(arredondarCurto(8_400.4)).toBe(8_400)
     // 296 mil − 61 mil = 235 mil, e não os 236 mil da diferença exata
     expect(formatarReaisCurto(arredondarCurto(296_400) - arredondarCurto(60_700))).toBe('R$ 235 mil')
+  })
+})
+
+describe('lerReais', () => {
+  it('fica com os reais inteiros de um valor colado', () => {
+    expect(lerReais('R$ 1.250,90')).toBe(1250)
+    expect(lerReais('450.50')).toBe(450)
+    expect(lerReais('450,5')).toBe(450)
+    expect(lerReais('1.250')).toBe(1250)
+    expect(lerReais('1250')).toBe(1250)
+    expect(lerReais('R$ 780')).toBe(780)
+    expect(lerReais('abc')).toBe(0)
   })
 })

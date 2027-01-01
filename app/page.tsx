@@ -14,7 +14,7 @@ import {
   PROJETOS,
   REGIOES,
   REQUISITOS,
-  foto,
+  fontes,
 } from '@/lib/conteudo'
 import { EMPRESA } from '@/lib/empresa'
 
@@ -100,11 +100,11 @@ export default function Pagina() {
               </p>
             </div>
             <div className="projetos">
-              {PROJETOS.map((projeto, indice) => (
+              {PROJETOS.map((projeto) => (
                 <figure className="projeto" key={projeto.local} data-revela>
                   <div className="projeto-foto">
                     <img
-                      src={foto(projeto.foto, indice === 0 ? 1400 : 900)}
+                      {...fontes(projeto.foto, projeto.proporcao, projeto.larguras, projeto.tamanho)}
                       alt={projeto.alt}
                       loading="lazy"
                       decoding="async"
@@ -152,7 +152,7 @@ export default function Pagina() {
           <section className="secao processo" id="como-funciona">
             <div className="processo-foto" data-revela>
               <img
-                src={foto(FOTO_DA_EQUIPE.foto, 1100)}
+                {...fontes(FOTO_DA_EQUIPE.foto, FOTO_DA_EQUIPE.proporcao, FOTO_DA_EQUIPE.larguras, FOTO_DA_EQUIPE.tamanho)}
                 alt={FOTO_DA_EQUIPE.alt}
                 loading="lazy"
                 decoding="async"
@@ -325,7 +325,12 @@ export default function Pagina() {
           </section>
 
           <section className="chamada">
-            <img src={foto(FOTO_DA_CHAMADA.foto, 1600)} alt={FOTO_DA_CHAMADA.alt} loading="lazy" decoding="async" />
+            <img
+              {...fontes(FOTO_DA_CHAMADA.foto, FOTO_DA_CHAMADA.proporcao, FOTO_DA_CHAMADA.larguras, FOTO_DA_CHAMADA.tamanho)}
+              alt={FOTO_DA_CHAMADA.alt}
+              loading="lazy"
+              decoding="async"
+            />
             <div>
               <h2>Sua conta de luz não precisa subir todo ano</h2>
               <p>A visita técnica é gratuita e o orçamento sai em até uma semana.</p>

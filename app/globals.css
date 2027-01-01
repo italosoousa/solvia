@@ -345,12 +345,14 @@ a {
   cursor: grabbing;
 }
 
-/* Sem WebGL não há casa para girar: ficam o céu e a grama de fundo, sem o convite para arrastar */
+/* Sem WebGL não há casa para girar: ficam o céu e a grama de fundo, sem o convite para arrastar
+   e sem o relógio da geração, que só faz sentido com o sol e os painéis na tela */
 .palco-canvas[data-sem-cena] {
   cursor: default;
 }
 
-.palco:has(.palco-canvas[data-sem-cena]) .palco-dica {
+.palco:has(.palco-canvas[data-sem-cena]) .palco-dica,
+.palco:has(.palco-canvas[data-sem-cena]) .palco-hora {
   display: none;
 }
 
@@ -1260,6 +1262,11 @@ input[type='number'] {
   opacity: 0.75;
 }
 
+/* Sobre o fundo branco, o crédito em letra pequena precisa da cor cheia para dar leitura */
+.processo-foto small {
+  opacity: 1;
+}
+
 /* Como funciona: a foto fica parada enquanto as etapas passam */
 .processo {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -1292,6 +1299,8 @@ input[type='number'] {
   width: 100%;
   height: 100%;
   border-radius: var(--raio-g);
+  /* Cor de espera enquanto a foto carrega */
+  background: var(--lilas);
   object-fit: cover;
 }
 
@@ -2512,6 +2521,20 @@ input[type='number'] {
 
   .tarifa-volta {
     padding: 12px 0;
+  }
+
+  /* A marca do cabeçalho e os contatos e links do rodapé também */
+  .cabecalho .marca {
+    min-height: 44px;
+  }
+
+  .rodape p a {
+    display: inline-block;
+    padding: 10px 0;
+  }
+
+  .rodape nav a {
+    padding: 11px 0;
   }
 }
 

@@ -174,3 +174,11 @@ export function formatarReaisCurto(valor: number): string {
   if (valor >= 10_000) return `R$ ${formatarNumero(valor / 1000)} mil`
   return formatarReais(valor)
 }
+
+/** Lê um valor em reais colado de qualquer jeito: "R$ 1.250,90", "450.50", "1250". Só os reais inteiros contam. */
+export function lerReais(texto: string): number {
+  const limpo = texto.replace(/[^\d.,]/g, '')
+  // Com vírgula, ela separa os centavos; sem vírgula, um ponto seguido de um ou dois dígitos no fim também
+  const inteiros = limpo.includes(',') ? limpo.split(',')[0] : limpo.replace(/\.\d{1,2}$/, '')
+  return Number(inteiros.replace(/\D/g, '')) || 0
+}

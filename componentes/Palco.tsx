@@ -24,7 +24,11 @@ export function Palco({ paineis, hora, pose }: Props) {
       criada = criarCenaSolar(canvas.current, menosMovimento)
     } catch {
       // Sem WebGL (navegador antigo, aceleração desligada) a página segue inteira, com o céu e a grama de fundo
+      // Sem casa para descrever nem para girar, o fundo é só enfeite: sai da leitura de tela
+      // (o React só reescreve o aria-label, que deixa de valer num elemento escondido)
       canvas.current.dataset.semCena = 'sim'
+      canvas.current.removeAttribute('role')
+      canvas.current.setAttribute('aria-hidden', 'true')
       return
     }
     cena.current = criada
