@@ -42,3 +42,16 @@ export const LOCAIS: Local[] = [
 ]
 
 export const buscarLocal = (uf: string): Local => LOCAIS.find((local) => local.uf === uf) ?? LOCAIS[6]
+
+/* "no Distrito Federal", "na Bahia", "em São Paulo": a preposição muda com o estado */
+const COM_O = ['AC', 'AP', 'AM', 'CE', 'DF', 'ES', 'MA', 'PA', 'PR', 'PI', 'RJ', 'RN', 'RS', 'TO']
+const COM_A = ['BA', 'PB']
+const preposicao = (uf: string, base: 'em' | 'de') =>
+  COM_O.includes(uf) ? (base === 'em' ? 'no' : 'do') : COM_A.includes(uf) ? (base === 'em' ? 'na' : 'da') : base
+
+/** "no Distrito Federal", "na Bahia", "em Minas Gerais" */
+export const noEstado = (local: Local) => `${preposicao(local.uf, 'em')} ${local.nome}`
+/** "do DF", "da BA", "de SP" */
+export const daSigla = (local: Local) => `${preposicao(local.uf, 'de')} ${local.uf}`
+/** "em Brasília", "no Rio de Janeiro" */
+export const naCapital = (local: Local) => `${local.capital === 'Rio de Janeiro' ? 'no' : 'em'} ${local.capital}`

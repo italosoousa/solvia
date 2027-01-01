@@ -19,7 +19,7 @@ import {
   type Ligacao,
 } from '@/lib/calculo'
 import { EMPRESA, PREMISSAS } from '@/lib/empresa'
-import { LOCAIS, buscarLocal } from '@/lib/locais'
+import { LOCAIS, buscarLocal, daSigla, naCapital, noEstado } from '@/lib/locais'
 import { Palco } from './Palco'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
@@ -91,6 +91,8 @@ function Projecao({ pontos, retorno }: { pontos: PontoDaProjecao[]; retorno: num
 
 export function Simulador() {
   const raiz = useRef<HTMLElement>(null)
+  // Depois da vírgula vêm os centavos, que o campo da conta não usa: os dígitos seguintes são ignorados
+  const nosCentavos = useRef(false)
   const [conta, setConta] = useState(450)
   const [uf, setUf] = useState<string>(EMPRESA.uf)
   const [ligacao, setLigacao] = useState<Ligacao>('bi')
@@ -142,7 +144,8 @@ export function Simulador() {
         })
         gsap.utils.toArray<HTMLElement>('[data-entra]', raiz.current).forEach((bloco) => {
           gsap.from(bloco, {
-            autoAlpha: 0,
+            // Só a opacidade: o cartão ainda não revelado continua alcançável pelo teclado (Tab rola até ele)
+            opacity: 0,
             y: 40,
             duration: 0.7,
             ease: 'power3.out',
@@ -263,8 +266,21 @@ export function Simulador() {
                   inputMode="numeric"
                   autoComplete="off"
                   value={conta ? conta.toLocaleString('pt-BR') : ''}
-                  onChange={(evento) => setConta(Math.min(9999, Number(evento.target.value.replace(/\D/g, '')) || 0))}
-                  onBlur={() => setConta((valor) => Math.max(CONTA_MINIMA, valor))}
+                  onKeyDown={(evento) => {
+                    if (evento.key === ',') {
+                      nosCentavos.current = true
+                      evento.preventDefault()
+                    } else if (evento.key === 'Backspace' || evento.key === 'Delete') nosCentavos.current = false
+                    else if (nosCentavos.current && /^\d$/.test(evento.key)) evento.preventDefault()
+                  }}
+                  onChange={(evento) =>
+                    // "450,50" colado vale 450: só a parte inteira entra na conta
+                    setConta(Math.min(9999, Number(evento.target.value.split(',')[0].replace(/\D/g, '')) || 0))
+                  }
+                  onBlur={() => {
+                    nosCentavos.current = false
+                    setConta((valor) => Math.max(CONTA_MINIMA, valor))
+                  }}
                 />
               </div>
               <input
@@ -308,7 +324,7 @@ export function Simulador() {
                   </select>
                 </div>
                 <p className="dica">
-                  {formatarNumero(local.sol, 1)} h de sol pleno por dia em {local.capital}
+                  {formatarNumero(local.sol, 1)} h de sol pleno por dia {naCapital(local)}
                 </p>
               </div>
 
@@ -397,7 +413,7 @@ export function Simulador() {
                     setTarifaInformada(null)
                   }}
                 >
-                  Voltar à média de {local.uf}
+                  Voltar à média {daSigla(local)}
                 </button>
               )}
             </div>
@@ -431,7 +447,7 @@ export function Simulador() {
             ) : (
               <>
                 <p className="apoio">
-                  Sua casa consome cerca de {formatarNumero(s.consumo)} kWh por mês. Para cobrir isso em {local.nome}:
+                  Sua casa consome cerca de {formatarNumero(s.consumo)} kWh por mês. Para cobrir isso {noEstado(local)}:
                 </p>
                 <dl className="medidas">
                   <div className="medida-destaque">

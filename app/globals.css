@@ -1716,6 +1716,8 @@ input[type='number'] {
 .rodape-aviso {
   grid-column: 1 / -1;
   padding-top: 24px;
+  /* Folga à direita para o botão do WhatsApp, que é fixo, não tapar o fim do aviso */
+  padding-right: 64px;
   border-top: 1px solid rgb(255 255 255 / 0.16);
   font-size: 0.8125rem;
 }
