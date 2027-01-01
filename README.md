@@ -18,4 +18,8 @@ pnpm test     # testes do cálculo
 pnpm build    # gera o site estático na pasta out/
 ```
 
+Para publicar numa subpasta (GitHub Pages), o build recebe `BASE_PATH=/solvia` e `SITE_URL` com o endereço público
+completo, usado nos metadados de compartilhamento (`public/compartilhar.jpg` é a imagem que aparece no WhatsApp e nas
+redes). Veja `.github/workflows/publicar.yml`.
+
 Empresa, contatos e números são fictícios. Os resultados são estimativas, não um orçamento.

@@ -31,6 +31,8 @@ jobs:
       - run: pnpm build
         env:
           BASE_PATH: /solvia
+          # Endereço público, usado nos metadados de compartilhamento
+          SITE_URL: https://italosoousa.github.io/solvia
       # Sem este arquivo o GitHub Pages ignora a pasta _next
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
