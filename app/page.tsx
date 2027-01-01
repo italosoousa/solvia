@@ -353,8 +353,12 @@ export default function Pagina() {
         </div>
         <div>
           <h2>Atendimento</h2>
-          <p>{EMPRESA.telefone}</p>
-          <p>{EMPRESA.email}</p>
+          <p>
+            <a href={`tel:+${EMPRESA.whatsapp}`}>{EMPRESA.telefone}</a>
+          </p>
+          <p>
+            <a href={`mailto:${EMPRESA.email}`}>{EMPRESA.email}</a>
+          </p>
           <p>{EMPRESA.horario}</p>
         </div>
         <div>

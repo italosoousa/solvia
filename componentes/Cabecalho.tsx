@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EMPRESA } from '@/lib/empresa'
 import { Marca } from './Marca'
 
@@ -14,6 +14,7 @@ const LINKS = [
 
 /** Cabeçalho flutuante: marca a seção que está na tela e, no celular, abre o menu num painel. */
 export function Cabecalho() {
+  const cabecalho = useRef<HTMLElement>(null)
   const [aberto, setAberto] = useState(false)
   const [atual, setAtual] = useState('')
 
@@ -40,12 +41,20 @@ export function Cabecalho() {
     const aoTeclar = (evento: KeyboardEvent) => {
       if (evento.key === 'Escape') setAberto(false)
     }
+    // Tocar fora do cabeçalho também fecha o menu
+    const aoTocarFora = (evento: PointerEvent) => {
+      if (!cabecalho.current?.contains(evento.target as Node)) setAberto(false)
+    }
     window.addEventListener('keydown', aoTeclar)
-    return () => window.removeEventListener('keydown', aoTeclar)
+    window.addEventListener('pointerdown', aoTocarFora)
+    return () => {
+      window.removeEventListener('keydown', aoTeclar)
+      window.removeEventListener('pointerdown', aoTocarFora)
+    }
   }, [aberto])
 
   return (
-    <header className={`cabecalho${aberto ? ' cabecalho-aberto' : ''}`}>
+    <header ref={cabecalho} className={`cabecalho${aberto ? ' cabecalho-aberto' : ''}`}>
       <a className="marca" href="#simular" aria-label={`${EMPRESA.nome}, início`} onClick={() => setAberto(false)}>
         <Marca />
         {EMPRESA.nome}

@@ -84,7 +84,7 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
   const renderizador = new THREE.WebGLRenderer({ canvas, antialias: true })
   renderizador.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderizador.shadowMap.enabled = true
-  renderizador.shadowMap.type = THREE.PCFSoftShadowMap
+  renderizador.shadowMap.type = THREE.PCFShadowMap
   renderizador.toneMapping = THREE.ACESFilmicToneMapping
   renderizador.toneMappingExposure = 0.92
 

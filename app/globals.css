@@ -274,6 +274,7 @@ a {
 
 .menu-botao {
   display: none;
+  flex: none;
   place-content: center;
   gap: 6px;
   width: 44px;
@@ -342,6 +343,15 @@ a {
 
 .palco-canvas:active {
   cursor: grabbing;
+}
+
+/* Sem WebGL não há casa para girar: ficam o céu e a grama de fundo, sem o convite para arrastar */
+.palco-canvas[data-sem-cena] {
+  cursor: default;
+}
+
+.palco:has(.palco-canvas[data-sem-cena]) .palco-dica {
+  display: none;
 }
 
 .palco-hora,
@@ -460,6 +470,8 @@ a {
   gap: 18px;
   min-height: 100dvh;
   padding: calc(var(--cabecalho) + 4px) 0 20px;
+  /* O passo já reserva o espaço do cabeçalho: quem chega por um link vê o cartão no meio da tela, sem corte embaixo */
+  scroll-margin-top: calc(var(--cabecalho) * -1);
 }
 
 .passo > * {
@@ -721,28 +733,28 @@ input[type='number']:focus-visible {
   transform: scale(0.92);
 }
 
+.passador button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
+
 .passador span {
   margin-left: 6px;
   color: var(--tinta-suave);
   font-size: 0.875rem;
 }
 
-.passador input[type='number'] {
+.passador input[type='text'] {
   width: 3.4rem;
   height: 36px;
   padding: 0;
   border: 0;
+  border-radius: 8px;
   background: transparent;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: center;
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-
-.passador input::-webkit-outer-spin-button,
-.passador input::-webkit-inner-spin-button {
-  margin: 0;
-  -webkit-appearance: none;
 }
 
 .tarifa-volta {
@@ -885,7 +897,8 @@ input[type='number'] {
 /* ---------- Resultados ---------- */
 .medidas {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Cada coluna cede espaço à outra, mas nunca a ponto de partir um valor no meio */
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
   gap: 10px;
 }
 
@@ -915,7 +928,7 @@ input[type='number'] {
   line-height: 1.05;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .medidas dd small {
@@ -925,6 +938,7 @@ input[type='number'] {
 
 .medidas .medida-texto {
   font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+  white-space: normal;
 }
 
 .aviso {
@@ -1695,6 +1709,10 @@ input[type='number'] {
   margin-bottom: 8px;
 }
 
+.rodape p a {
+  text-decoration: none;
+}
+
 .rodape-aviso {
   grid-column: 1 / -1;
   padding-top: 24px;
@@ -1704,9 +1722,29 @@ input[type='number'] {
 
 @media (hover: hover) and (pointer: fine) {
   .rodape nav a:hover,
+  .rodape p a:hover,
   .cabecalho nav a:hover {
     color: var(--sol);
   }
+}
+
+/* Página de endereço não encontrado */
+.perdida {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: start;
+  gap: 20px;
+  min-height: 100dvh;
+  padding: 48px var(--margem);
+  background: var(--noite);
+  color: #fff;
+}
+
+.perdida > p:not(.marca) {
+  max-width: 30rem;
+  color: #ded7fb;
+  font-size: 1.0625rem;
 }
 
 /* Botão do WhatsApp, sempre à mão */
@@ -2284,11 +2322,6 @@ input[type='number'] {
     padding-left: 18px;
   }
 
-  /* Com a barra de resumo aberta, o fim da página precisa de folga para ela não tapar o texto */
-  .passos {
-    padding-bottom: 72px;
-  }
-
   .creditos ol {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2309,6 +2342,8 @@ input[type='number'] {
   .passo {
     min-height: 0;
     padding: 20px 0;
+    /* A cena fica presa no alto: quem chega por um link para no cartão logo abaixo dela, e não atrás */
+    scroll-margin-top: calc(max(46svh, 280px) - var(--cabecalho));
   }
 
   .passo > *,
@@ -2338,6 +2373,15 @@ input[type='number'] {
   .zap {
     width: 54px;
     height: 54px;
+  }
+
+  /* Folga no fim da página para o botão do WhatsApp não cobrir o aviso, e links do rodapé fáceis de tocar */
+  .rodape {
+    padding-bottom: max(96px, calc(env(safe-area-inset-bottom) + 80px));
+  }
+
+  .rodape nav a {
+    padding: 10px 0;
   }
 }
 
@@ -2430,6 +2474,12 @@ input[type='number'] {
     gap: 10px;
   }
 
+  /* O cabeçalho aperta para a marca, o botão e o menu caberem na mesma faixa */
+  .cabecalho {
+    gap: 8px;
+    padding: 0 6px 0 14px;
+  }
+
   .barra-trilho {
     height: 170px;
   }
@@ -2440,6 +2490,26 @@ input[type='number'] {
 
   .medidas div {
     padding: 14px;
+  }
+}
+
+/* No toque, os botões pequenos da ficha ganham a área mínima de um dedo */
+@media (pointer: coarse) {
+  .atalhos button {
+    min-height: 44px;
+  }
+
+  .passador button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .passador input[type='text'] {
+    height: 44px;
+  }
+
+  .tarifa-volta {
+    padding: 12px 0;
   }
 }
 
@@ -2480,4 +2550,52 @@ input[type='number'] {
   .abertura > p {
     font-size: 1rem;
   }
+}
+
+/* Celulares estreitos: as barras ficam lado a lado e a economia ganha a largura toda, para o valor não quebrar */
+@media (max-width: 480px) {
+  .barras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .economia {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 360px) {
+  .cabecalho .marca {
+    gap: 8px;
+    font-size: 1.125rem;
+  }
+
+  .cabecalho .marca-sinal {
+    width: 28px;
+    height: 28px;
+  }
+
+  .cabecalho .botao,
+  .resumo-fixo .botao {
+    padding-inline: 12px;
+    font-size: 0.78125rem;
+  }
+
+  /* A faixa do resultado vira um bloco: o número em cima e o botão embaixo, na largura toda */
+  .previa {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+    border-radius: var(--raio-m);
+  }
+
+  /* Dois valores em reais não cabem lado a lado: os blocos passam a ficar um embaixo do outro */
+  .medidas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cartao {
+    padding: 18px;
+  }
+
 }

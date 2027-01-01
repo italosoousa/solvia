@@ -19,7 +19,14 @@ export function Palco({ paineis, hora, pose }: Props) {
   useEffect(() => {
     if (!canvas.current) return
     const menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const criada = criarCenaSolar(canvas.current, menosMovimento)
+    let criada: CenaSolar
+    try {
+      criada = criarCenaSolar(canvas.current, menosMovimento)
+    } catch {
+      // Sem WebGL (navegador antigo, aceleração desligada) a página segue inteira, com o céu e a grama de fundo
+      canvas.current.dataset.semCena = 'sim'
+      return
+    }
     cena.current = criada
     return () => {
       criada.destruir()
@@ -44,7 +51,7 @@ export function Palco({ paineis, hora, pose }: Props) {
       ref={canvas}
       className="palco-canvas"
       role="img"
-      aria-label={`Casa em 3D com ${paineis === 1 ? '1 painel solar' : `${paineis} painéis solares`} no telhado. Arraste para girar.`}
+      aria-label={`Casa em 3D ${paineis === 0 ? 'sem painéis solares' : paineis === 1 ? 'com 1 painel solar' : `com ${paineis} painéis solares`} no telhado. Arraste para girar.`}
     />
   )
 }
