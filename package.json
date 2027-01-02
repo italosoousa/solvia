@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "modelos": "blender -b --factory-startup -P scripts/modelos.py"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -8,7 +8,10 @@ com a simulação já escrita.
 - `lib/locais.ts`: horas de sol e tarifa média por estado (valores aproximados).
 - `lib/calculo.ts`: o cálculo, com testes em `lib/calculo.test.ts`.
 - `lib/conteudo.ts`: projetos, etapas, equipamentos, depoimentos, dúvidas e as fotos (Unsplash, ilustrativas).
-- `cena/cenaSolar.ts`: a casa, o terreno, a rua, os vizinhos, os painéis e o sol em Three.js.
+- `cena/cenaSolar.ts`: a cena em Three.js: o terreno, a rua, o sol, os fios e tudo o que se mexe.
+- `scripts/modelos.py`: a casa, o painel, o poste, o jardim, os carros e as vizinhas, modelados no Blender e
+  exportados para `public/modelos/cena.glb`, que a cena carrega depois que a página abre (se o arquivo não
+  carregar, ela monta as mesmas peças em formas simples).
 - `componentes/Simulador.tsx`: a ficha, os resultados e a ligação entre rolagem, hora do dia e ângulo da câmera.
 - `app/globals.css`: as cores e a letra da marca ficam nas variáveis do começo do arquivo.
 
@@ -16,6 +19,7 @@ com a simulação já escrita.
 pnpm dev      # desenvolvimento
 pnpm test     # testes do cálculo
 pnpm build    # gera o site estático na pasta out/
+pnpm modelos  # refaz public/modelos/cena.glb (precisa do Blender 5 no PATH)
 ```
 
 Para publicar numa subpasta (GitHub Pages), o build recebe `BASE_PATH=/solvia` e `SITE_URL` com o endereço público

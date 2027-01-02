@@ -5,7 +5,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 /* A cena do simulador: uma casa num terreno de verdade, com calçada, rua, vizinhos e rede elétrica.
    Os painéis entram conforme o cálculo; o sol cruza o céu, as sombras giram, as janelas acendem ao entardecer
-   e a energia desce do telhado ao inversor e, quando sobra, segue para o poste da rua. */
+   e a energia desce do telhado ao inversor e, quando sobra, segue para o poste da rua.
+   A casa, o painel, o poste, o jardim, os carros e as vizinhas são modelados no Blender (scripts/modelos.py) e
+   chegam num arquivo só, depois que a página abriu; o chão, o céu, os fios e tudo o que se mexe ficam aqui. */
 
 export interface CenaSolar {
   /** Mostra esta quantidade de painéis no telhado (até o que cabe). */
@@ -46,6 +48,8 @@ const MEIA_AGUA = 3.95
 const COLUNAS = 9
 /** O poste fica fora da cerca, ao lado da casa: na abertura em tela larga ele aparece à direita do título e da ficha. */
 const POSTE_Z = 3
+/** As peças da cena, modeladas no Blender por scripts/modelos.py. Em subpasta (GitHub Pages) o endereço leva o prefixo. */
+const ENDERECO_DOS_MODELOS = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/modelos/cena.glb`
 
 const material = (cor: number, aspereza = 0.8, metal = 0) =>
   new THREE.MeshStandardMaterial({ color: cor, roughness: aspereza, metalness: metal })
@@ -207,35 +211,9 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
   const lajota = material(0xe2dccf, 0.9)
   for (let z = 4.7; z < 8.9; z += 1.05) caixa(1.5, 0.07, 0.85, lajota, 0.85, 0.035, z).castShadow = false
 
-  // ---------- Casa ----------
-  const parede = material(0xf6f2ea, 0.9)
-  const madeira = material(0xa9744a, 0.7)
-  const escuro = material(0x23272f, 0.6, 0.2)
-  const base = material(0xbdb7ac, 0.95)
-
-  caixa(LARGURA + 0.2, 0.3, FUNDO + 0.2, base, 0, 0.15, 0)
-  caixa(LARGURA, PAREDE, FUNDO, parede, 0, PAREDE / 2 + 0.1, 0)
-  // Pano de madeira na fachada, à direita da porta
-  caixa(3.1, PAREDE - 0.2, 0.08, madeira, 3.5, PAREDE / 2 + 0.15, FRENTE + 0.04)
-
-  const alturaDaEmpena = SUBIDA * (FUNDO / 2 / MEIA_AGUA)
-  const triangulo = new THREE.Shape()
-  triangulo.moveTo(-FUNDO / 2, 0)
-  triangulo.lineTo(FUNDO / 2, 0)
-  triangulo.lineTo(0, alturaDaEmpena)
-  triangulo.closePath()
-  for (const lado of [-1, 1]) {
-    const empena = por(
-      new THREE.ExtrudeGeometry(triangulo, { depth: 0.2, bevelEnabled: false }),
-      parede,
-      lado * (LARGURA / 2) - (lado > 0 ? 0.2 : 0),
-      PAREDE + 0.1,
-      0,
-    )
-    empena.rotation.y = Math.PI / 2
-  }
-
-  // Vidros: refletem o céu de dia e acendem por dentro ao entardecer
+  // ---------- O que muda com o simulador e com a hora do dia ----------
+  // Estes materiais são sempre os da cena, venham as peças do arquivo de modelos ou das formas simples:
+  // é por eles que as janelas acendem, o inversor pisca e as células brilham
   const vidro = new THREE.MeshStandardMaterial({
     color: 0x86b9dc,
     roughness: 0.06,
@@ -243,95 +221,46 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
     emissive: 0xffc27a,
     emissiveIntensity: 0,
   })
-  const janela = (x: number, y: number, z: number, largura: number, altura: number, deLado = false) => {
-    const grupo = new THREE.Group()
-    grupo.position.set(x, y, z)
-    if (deLado) grupo.rotation.y = Math.PI / 2
-    mundo.add(grupo)
-    caixa(largura + 0.16, altura + 0.16, 0.1, escuro, 0, 0, 0, grupo)
-    caixa(largura, altura, 0.12, vidro, 0, 0, 0.005, grupo)
-    const montantes = Math.max(1, Math.round(largura / 0.9))
-    for (let i = 1; i < montantes; i++) caixa(0.05, altura, 0.14, escuro, -largura / 2 + (i * largura) / montantes, 0, 0.005, grupo)
-    caixa(largura + 0.3, 0.07, 0.24, base, 0, -altura / 2 - 0.11, 0.06, grupo)
-  }
-  janela(-3.1, 1.75, FRENTE, 2.7, 1.5)
-  janela(3.5, 1.75, FRENTE + 0.06, 1.9, 1.3)
-  janela(-LARGURA / 2, 1.75, 1.2, 1.8, 1.3, true)
-  janela(-LARGURA / 2, 1.75, -1.6, 1.2, 1.3, true)
-  janela(0, 1.75, -FRENTE, 2.2, 1.3)
+  const celula = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.6, emissive: 0x7fbcff, emissiveIntensity: 0 })
+  const led = new THREE.MeshStandardMaterial({ color: 0x1fd38a, emissive: 0x1fd38a, emissiveIntensity: 0.2 })
+  const lampada = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd58a, emissiveIntensity: 0 })
 
-  // Porta com vidro lateral, marquise e degrau
-  caixa(1.1, 2.2, 0.1, madeira, 0.6, 1.3, FRENTE + 0.03)
-  caixa(0.45, 2.2, 0.1, vidro, 1.45, 1.3, FRENTE + 0.03)
-  caixa(1.8, 2.34, 0.06, escuro, 0.85, 1.3, FRENTE)
-  caixa(0.05, 0.5, 0.08, escuro, 0.98, 1.3, FRENTE + 0.1)
-  caixa(3.2, 0.14, 1.7, escuro, 0.85, 2.62, FRENTE + 0.85)
-  for (const x of [-0.6, 2.3]) caixa(0.1, 2.4, 0.1, escuro, x, 1.35, FRENTE + 1.55)
-  caixa(3.2, 0.2, 1.7, base, 0.85, 0.1, FRENTE + 0.85)
-
-  // Garagem de laje plana, colada à casa
-  const garagem = new THREE.Group()
-  garagem.position.set(LARGURA / 2 + 2.1, 0, 0.9)
-  mundo.add(garagem)
-  caixa(4.2, 2.8, 4.9, parede, 0, 1.4, 0, garagem)
-  caixa(4.5, 0.22, 5.2, escuro, 0, 2.9, 0, garagem)
-  const portao = material(0x4a505c, 0.5, 0.4)
-  caixa(3.3, 2.2, 0.08, portao, 0, 1.15, 2.46, garagem)
-  for (let i = 1; i < 5; i++) caixa(3.3, 0.03, 0.1, escuro, 0, i * 0.44 + 0.05, 2.47, garagem)
-
-  // ---------- Telhado ----------
+  // As duas águas do telhado: os painéis são filhos delas e herdam a inclinação
   const inclinacao = Math.atan2(SUBIDA, MEIA_AGUA)
-  const agua = Math.hypot(SUBIDA, MEIA_AGUA)
-  const telha = material(0x3b414d, 0.7, 0.1)
-  const aguas: THREE.Group[] = []
-  for (const lado of [1, -1]) {
+  const aguas = [1, -1].map((lado) => {
     const grupo = new THREE.Group()
     grupo.position.set(0, PAREDE + 0.9, lado * 1.975)
     grupo.rotation.x = lado * inclinacao
     mundo.add(grupo)
-    caixa(LARGURA + 0.9, 0.16, agua + 0.5, telha, 0, 0, 0, grupo)
-    // Beiral branco e calha
-    caixa(LARGURA + 0.9, 0.22, 0.06, parede, 0, -0.08, lado * (agua / 2 + 0.25), grupo)
-    caixa(LARGURA + 0.9, 0.1, 0.14, escuro, 0, -0.02, lado * (agua / 2 + 0.33), grupo)
-    aguas.push(grupo)
-  }
-  caixa(LARGURA + 0.94, 0.14, 0.36, escuro, 0, PAREDE + 1.68, 0)
-
-  // ---------- Painéis ----------
-  const mapa = texturaDoPainel()
-  const celula = new THREE.MeshStandardMaterial({
-    map: mapa,
-    emissiveMap: mapa,
-    roughness: 0.18,
-    metalness: 0.6,
-    emissive: 0x7fbcff,
-    emissiveIntensity: 0,
+    return grupo
   })
-  const quadro = material(0xdfe5ec, 0.35, 0.8)
-  const geometriaDoQuadro = new THREE.BoxGeometry(1.04, 0.05, 1.78)
-  const geometriaDaCelula = new THREE.BoxGeometry(0.98, 0.03, 1.72)
 
   // A ordem em que os painéis entram: do meio para as pontas, primeiro na água da frente
   const ordemDasColunas = Array.from({ length: COLUNAS }, (_, i) => i).sort(
     (a, b) => Math.abs(a - (COLUNAS - 1) / 2) - Math.abs(b - (COLUNAS - 1) / 2),
   )
-  const paineis: THREE.Group[] = []
-  for (const grupoDaAgua of aguas) {
-    for (const fileira of [0.95, -0.95]) {
-      for (const coluna of ordemDasColunas) {
-        const painel = new THREE.Group()
-        painel.position.set((coluna - (COLUNAS - 1) / 2) * 1.12, 0.12, fileira)
-        painel.visible = false
-        por(geometriaDoQuadro, quadro, 0, 0, 0, painel)
-        por(geometriaDaCelula, celula, 0, 0.02, 0, painel)
-        grupoDaAgua.add(painel)
-        paineis.push(painel)
+  const paineis: THREE.Object3D[] = []
+  const criarPaineis = (novoPainel: () => THREE.Object3D) => {
+    for (const grupoDaAgua of aguas) {
+      for (const fileira of [0.95, -0.95]) {
+        for (const coluna of ordemDasColunas) {
+          const painel = novoPainel()
+          painel.position.set((coluna - (COLUNAS - 1) / 2) * 1.12, 0.12, fileira)
+          painel.visible = false
+          grupoDaAgua.add(painel)
+          paineis.push(painel)
+        }
       }
     }
   }
 
+  // Enquanto as peças não chegam, a cena guarda o pedido e atende assim que o telhado existir
+  let montada = false
+  let pedidos = 0
   let mostrados = 0
   const definirPaineis = (quantidade: number) => {
+    pedidos = quantidade
+    if (!montada) return
     const novos = Math.max(0, Math.min(CAPACIDADE_DO_TELHADO, Math.round(quantidade)))
     if (novos === mostrados) return
     paineis.forEach((painel, indice) => {
@@ -368,21 +297,7 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
     mostrados = novos
   }
 
-  // ---------- Inversor, medidor e rede da rua ----------
-  const led = new THREE.MeshStandardMaterial({ color: 0x1fd38a, emissive: 0x1fd38a, emissiveIntensity: 0.2 })
-  const inversor = new THREE.Group()
-  inversor.position.set(-LARGURA / 2 - 0.1, 1.45, 2.9)
-  mundo.add(inversor)
-  caixa(0.2, 0.8, 0.6, material(0xf4f6f8, 0.4, 0.1), 0, 0, 0, inversor)
-  caixa(0.03, 0.08, 0.3, led, -0.11, 0.2, 0, inversor)
-  caixa(0.2, 0.55, 0.42, escuro, 0, -0.05, -0.75, inversor)
-
-  const poste = new THREE.Group()
-  poste.position.set(-14.4, 0, POSTE_Z)
-  mundo.add(poste)
-  const madeiraDoPoste = material(0x6b5644, 0.9)
-  por(new THREE.CylinderGeometry(0.13, 0.17, 7.4, 10), madeiraDoPoste, 0, 3.7, 0, poste)
-  caixa(2.2, 0.14, 0.14, madeiraDoPoste, 0, 6.9, 0, poste)
+  // ---------- Rede da rua e caminho da energia ----------
   const fio = material(0x1c1f24, 0.6)
   // Os cabos da rua têm material próprio: na abertura em tela larga eles somem (ver o laço de desenho)
   const fioDaRua = material(0x1c1f24, 0.6)
@@ -407,7 +322,6 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
     new THREE.Vector3(-LARGURA / 2 - 0.12, PAREDE - 0.2, 2.9),
     new THREE.Vector3(-LARGURA / 2 - 0.12, 1.9, 2.9),
   ])
-  por(new THREE.TubeGeometry(descida, 12, 0.035, 6), escuro, 0, 0, 0)
 
   const brilho = new THREE.MeshBasicMaterial({ color: 0xffd84a })
   const brilhoDaRede = new THREE.MeshBasicMaterial({ color: 0x4fe3a1 })
@@ -420,116 +334,344 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
   const gotasDaDescida = criarGotas(3, brilho)
   const gotasDoRamal = criarGotas(7, brilhoDaRede)
 
-  // ---------- Jardim ----------
-  const copa = [material(0x3f8f4a, 0.9), material(0x4ea457, 0.9), material(0x347a41, 0.9)]
-  const tronco = material(0x6e4f37, 0.9)
-  const balancam: { objeto: THREE.Object3D; fase: number }[] = []
-  const arvore = (x: number, z: number, escala: number, pai: THREE.Object3D = mundo) => {
-    const pe = new THREE.Group()
-    pe.position.set(x, 0, z)
-    pe.scale.setScalar(escala)
-    pai.add(pe)
-    por(new THREE.CylinderGeometry(0.16, 0.24, 2.2, 10), tronco, 0, 1.1, 0, pe)
-    const folhagem = new THREE.Group()
-    folhagem.position.y = 2.2
-    pe.add(folhagem)
-    const bolas: [number, number, number, number][] = [
-      [0, 0.9, 0, 1.25],
-      [0.75, 0.45, 0.2, 0.9],
-      [-0.7, 0.5, -0.25, 0.95],
-      [0.1, 0.4, -0.75, 0.85],
-      [-0.1, 1.55, 0.15, 0.8],
-    ]
-    bolas.forEach(([bx, by, bz, raio], i) => por(new THREE.IcosahedronGeometry(raio, 2), copa[i % copa.length], bx, by, bz, folhagem))
-    balancam.push({ objeto: folhagem, fase: x * 0.7 + z })
-  }
-  arvore(-9.6, -5.5, 1.25)
-  arvore(-11.2, 4.2, 0.95)
-  arvore(11.4, -6.5, 1.15)
-  arvore(4.2, -8, 0.9)
-
-  // Cerca-viva nas divisas e canteiros na frente da casa
-  const sebe = material(0x3c7f45, 0.95)
-  caixa(0.9, 1.2, 19, sebe, -13.4, 0.6, -0.6)
-  caixa(0.9, 1.2, 19, sebe, 13.4, 0.6, -0.6)
-  caixa(27.7, 1.2, 0.9, sebe, 0, 0.6, -10.1)
-  const arbusto = material(0x4b9552, 0.95)
-  const flores = [material(0xff7a59, 0.7), material(0xffd166, 0.7), material(0xffffff, 0.7)]
-  for (const [x, z] of [[-4.4, 4.5], [-2.9, 4.6], [-1.5, 4.5], [2.9, 4.7], [4.4, 4.7]] as const) {
-    const moita = por(new THREE.IcosahedronGeometry(0.55, 2), arbusto, x, 0.4, z)
-    moita.scale.set(1.2, 0.8, 1)
-    for (let i = 0; i < 4; i++) {
-      const flor = por(new THREE.SphereGeometry(0.08, 8, 6), flores[i % 3], x - 0.45 + i * 0.3, 0.78 + (i % 2) * 0.05, z + 0.25)
-      flor.castShadow = false
-    }
-  }
-
-  // ---------- Vizinhança ----------
-  const vizinha = (x: number, z: number, giro: number, corDaParede: number, corDoTelhado: number, comArvore = true) => {
-    const grupo = new THREE.Group()
-    grupo.position.set(x, 0, z)
-    grupo.rotation.y = giro
-    mundo.add(grupo)
-    const mat = material(corDaParede, 0.9)
-    caixa(9, 2.9, 7, mat, 0, 1.45, 0, grupo)
-    for (const lado of [1, -1]) {
-      const placa = caixa(9.8, 0.16, 4.2, material(corDoTelhado, 0.8), 0, 3.55, lado * 1.85, grupo)
-      placa.rotation.x = lado * 0.38
-    }
-    caixa(1, 2, 0.08, escuro, 1.2, 1, 3.52, grupo)
-    caixa(2, 1.2, 0.08, vidro, -2, 1.7, 3.52, grupo)
-    if (comArvore) arvore(-6.5, 4.5, 0.9, grupo)
-  }
-  vizinha(-25.5, -0.5, 0, 0xe9e3d6, 0x8d4f3c)
-  vizinha(26.5, 0.5, 0, 0xdfe6ea, 0x4a5362)
-  vizinha(-20, 27.5, Math.PI, 0xefe7da, 0x4a5362, false)
-  vizinha(-1, 27.5, Math.PI, 0xdfe6ea, 0x8d4f3c, false)
-  vizinha(18, 27.5, Math.PI, 0xf2ecdf, 0x6a4a3a, false)
-  vizinha(38, 27.5, Math.PI, 0xe3e8ea, 0x4a5362, false)
-
-  // Postes de luz da rua, que acendem quando escurece
-  const lampada = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd58a, emissiveIntensity: 0 })
-  for (const x of [-24, 13.6, 41]) {
-    const luminaria = new THREE.Group()
-    luminaria.position.set(x, 0, 10.3)
-    mundo.add(luminaria)
-    por(new THREE.CylinderGeometry(0.07, 0.09, 5, 8), escuro, 0, 2.5, 0, luminaria)
-    caixa(0.1, 0.1, 1.5, escuro, 0, 4.95, 0.7, luminaria)
-    caixa(0.34, 0.1, 0.6, lampada, 0, 4.88, 1.3, luminaria)
-  }
   const luzDaVaranda = new THREE.PointLight(0xffc27a, 0, 9, 1.6)
   luzDaVaranda.position.set(0.85, 2.3, FRENTE + 0.9)
   mundo.add(luzDaVaranda)
 
-  // ---------- Carros ----------
-  const pneu = material(0x17191d, 0.9)
-  const vidroDoCarro = material(0x1e2a36, 0.1, 0.6)
-  const carro = (cor: number) => {
-    const grupo = new THREE.Group()
-    mundo.add(grupo)
-    const lataria = material(cor, 0.35, 0.5)
-    caixa(4.1, 0.62, 1.76, lataria, 0, 0.62, 0, grupo)
-    caixa(2.3, 0.52, 1.56, vidroDoCarro, -0.15, 1.16, 0, grupo)
-    caixa(2.34, 0.06, 1.6, lataria, -0.15, 1.44, 0, grupo)
-    for (const x of [-1.3, 1.3])
-      for (const z of [-0.82, 0.82]) {
-        const roda = por(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 16), pneu, x, 0.34, z, grupo)
-        roda.rotation.x = Math.PI / 2
-      }
-    caixa(0.06, 0.16, 1.4, lampada, 2.06, 0.7, 0, grupo)
-    return grupo
+  // O que se mexe sozinho: as copas das árvores e os carros que passam na rua
+  const balancam: { objeto: THREE.Object3D; fase: number }[] = []
+  const passando: { objeto: THREE.Object3D; pista: number; sentido: number; defasagem: number }[] = []
+  const porCarros = (carro: (cor: number) => THREE.Object3D) => {
+    const parado = carro(0xe9edf2)
+    parado.position.set(7.2, 0.04, 6.4)
+    parado.rotation.y = Math.PI / 2
+    passando.push({ objeto: carro(0xc8452f), pista: 12.5, sentido: 1, defasagem: 0 }, { objeto: carro(0x2f5d8a), pista: 15.8, sentido: -1, defasagem: 0.55 })
+    passando.forEach((item) => {
+      item.objeto.rotation.y = item.sentido > 0 ? 0 : Math.PI
+      item.objeto.position.set(item.sentido * (item.defasagem ? 24 : -30), 0.04, item.pista)
+    })
   }
-  const parado = carro(0xe9edf2)
-  parado.position.set(7.2, 0.04, 6.4)
-  parado.rotation.y = Math.PI / 2
-  const passando = [
-    { objeto: carro(0xc8452f), pista: 12.5, sentido: 1, defasagem: 0 },
-    { objeto: carro(0x2f5d8a), pista: 15.8, sentido: -1, defasagem: 0.55 },
-  ]
-  passando.forEach((item) => {
-    item.objeto.rotation.y = item.sentido > 0 ? 0 : Math.PI
-    item.objeto.position.set(item.sentido * (item.defasagem ? 24 : -30), 0.04, item.pista)
-  })
+  const TERRENO = {
+    arvores: [
+      [-9.6, -5.5, 1.25],
+      [-11.2, 4.2, 0.95],
+      [11.4, -6.5, 1.15],
+      [4.2, -8, 0.9],
+    ],
+    moitas: [
+      [-4.4, 4.5],
+      [-2.9, 4.6],
+      [-1.5, 4.5],
+      [2.9, 4.7],
+      [4.4, 4.7],
+    ],
+    // Posição, giro, cor da parede, cor do telhado e se tem árvore no quintal
+    vizinhas: [
+      [-25.5, -0.5, 0, 0xe9e3d6, 0x8d4f3c, true],
+      [26.5, 0.5, 0, 0xdfe6ea, 0x4a5362, true],
+      [-20, 27.5, Math.PI, 0xefe7da, 0x4a5362, false],
+      [-1, 27.5, Math.PI, 0xdfe6ea, 0x8d4f3c, false],
+      [18, 27.5, Math.PI, 0xf2ecdf, 0x6a4a3a, false],
+      [38, 27.5, Math.PI, 0xe3e8ea, 0x4a5362, false],
+    ],
+    luminarias: [-24, 13.6, 41],
+  } as const
+
+  // ---------- As peças modeladas no Blender (scripts/modelos.py → public/modelos/cena.glb) ----------
+  const montarModelos = (raiz: THREE.Object3D) => {
+    const peca = (nome: string) => {
+      const achada = raiz.getObjectByName(nome)
+      if (!achada) throw new Error(`O arquivo de modelos veio sem a peça ${nome}`)
+      return achada
+    }
+    // Confere tudo antes de pôr qualquer coisa na cena: se faltar peça, entram as formas simples
+    const [casa, telhado, painel, poste, luminaria, arvoreA, arvoreB, sebes, moita, carro, vizinha] = [
+      'Casa',
+      'Telhado',
+      'Painel',
+      'Poste',
+      'Luminaria',
+      'ArvoreA',
+      'ArvoreB',
+      'Sebes',
+      'Moita',
+      'Carro',
+      'Vizinha',
+    ].map(peca)
+
+    const daCena: Record<string, THREE.Material> = { Vidro: vidro, Led: led, Lampada: lampada, Celula: celula }
+    raiz.traverse((objeto) => {
+      if (!(objeto instanceof THREE.Mesh)) return
+      objeto.castShadow = true
+      objeto.receiveShadow = true
+      const mat = objeto.material as THREE.MeshStandardMaterial
+      if (mat.map) mat.map.anisotropy = 8
+      if (mat.name === 'Celula' && mat.map) {
+        celula.map = mat.map
+        celula.emissiveMap = mat.map
+      }
+      if (daCena[mat.name]) objeto.material = daCena[mat.name]
+    })
+
+    const usar = (modelo: THREE.Object3D, x: number, z: number, pai: THREE.Object3D = mundo) => {
+      const copia = modelo.clone()
+      copia.position.set(x, 0, z)
+      pai.add(copia)
+      return copia
+    }
+    // Cada cópia que muda de cor ganha o seu material; as outras dividem o do modelo
+    const pintar = (objeto: THREE.Object3D, cores: Record<string, number>) =>
+      objeto.traverse((filho) => {
+        if (!(filho instanceof THREE.Mesh)) return
+        const cor = cores[(filho.material as THREE.Material).name]
+        if (cor === undefined) return
+        filho.material = (filho.material as THREE.MeshStandardMaterial).clone()
+        filho.material.color.setHex(cor)
+      })
+    const arvore = (modelo: THREE.Object3D, x: number, z: number, escala: number, pai?: THREE.Object3D) => {
+      const pe = usar(modelo, x, z, pai)
+      pe.scale.setScalar(escala)
+      pe.rotation.y = x * 1.7 + z
+      const copa = pe.children.find((filho) => filho.name.endsWith('Copa'))
+      if (copa) balancam.push({ objeto: copa, fase: x * 0.7 + z })
+    }
+
+    usar(casa, 0, 0)
+    usar(telhado, 0, 0)
+    criarPaineis(() => painel.clone())
+    usar(poste, -14.4, POSTE_Z)
+    usar(sebes, 0, 0)
+    TERRENO.arvores.forEach(([x, z, escala], indice) => arvore(indice % 2 ? arvoreA : arvoreB, x, z, escala))
+    TERRENO.moitas.forEach(([x, z], indice) => {
+      const copia = usar(moita, x, z)
+      copia.rotation.y = (indice % 3) * 0.35 - 0.35
+      copia.scale.setScalar(0.92 + (indice % 2) * 0.14)
+    })
+    for (const [x, z, giro, corDaParede, corDoTelhado, comArvore] of TERRENO.vizinhas) {
+      const copia = usar(vizinha, x, z)
+      copia.rotation.y = giro
+      pintar(copia, { VizinhaParede: corDaParede, VizinhaTelhado: corDoTelhado })
+      if (comArvore) arvore(arvoreA, -6.5, 4.5, 0.9, copia)
+    }
+    for (const x of TERRENO.luminarias) usar(luminaria, x, 10.3)
+    porCarros((cor) => {
+      const copia = usar(carro, 0, 0)
+      pintar(copia, { Lataria: cor })
+      return copia
+    })
+  }
+
+  // ---------- As mesmas peças em formas simples: só entram se o arquivo de modelos não carregar ----------
+  const montarFormasSimples = () => {
+    // Casa
+    const parede = material(0xf6f2ea, 0.9)
+    const madeira = material(0xa9744a, 0.7)
+    const escuro = material(0x23272f, 0.6, 0.2)
+    const base = material(0xbdb7ac, 0.95)
+
+    caixa(LARGURA + 0.2, 0.3, FUNDO + 0.2, base, 0, 0.15, 0)
+    caixa(LARGURA, PAREDE, FUNDO, parede, 0, PAREDE / 2 + 0.1, 0)
+    // Pano de madeira na fachada, à direita da porta
+    caixa(3.1, PAREDE - 0.2, 0.08, madeira, 3.5, PAREDE / 2 + 0.15, FRENTE + 0.04)
+
+    const alturaDaEmpena = SUBIDA * (FUNDO / 2 / MEIA_AGUA)
+    const triangulo = new THREE.Shape()
+    triangulo.moveTo(-FUNDO / 2, 0)
+    triangulo.lineTo(FUNDO / 2, 0)
+    triangulo.lineTo(0, alturaDaEmpena)
+    triangulo.closePath()
+    for (const lado of [-1, 1]) {
+      const empena = por(
+        new THREE.ExtrudeGeometry(triangulo, { depth: 0.2, bevelEnabled: false }),
+        parede,
+        lado * (LARGURA / 2) - (lado > 0 ? 0.2 : 0),
+        PAREDE + 0.1,
+        0,
+      )
+      empena.rotation.y = Math.PI / 2
+    }
+
+    const janela = (x: number, y: number, z: number, largura: number, altura: number, deLado = false) => {
+      const grupo = new THREE.Group()
+      grupo.position.set(x, y, z)
+      if (deLado) grupo.rotation.y = Math.PI / 2
+      mundo.add(grupo)
+      caixa(largura + 0.16, altura + 0.16, 0.1, escuro, 0, 0, 0, grupo)
+      caixa(largura, altura, 0.12, vidro, 0, 0, 0.005, grupo)
+      const montantes = Math.max(1, Math.round(largura / 0.9))
+      for (let i = 1; i < montantes; i++) caixa(0.05, altura, 0.14, escuro, -largura / 2 + (i * largura) / montantes, 0, 0.005, grupo)
+      caixa(largura + 0.3, 0.07, 0.24, base, 0, -altura / 2 - 0.11, 0.06, grupo)
+    }
+    janela(-3.1, 1.75, FRENTE, 2.7, 1.5)
+    janela(3.5, 1.75, FRENTE + 0.06, 1.9, 1.3)
+    janela(-LARGURA / 2, 1.75, 1.2, 1.8, 1.3, true)
+    janela(-LARGURA / 2, 1.75, -1.6, 1.2, 1.3, true)
+    janela(0, 1.75, -FRENTE, 2.2, 1.3)
+
+    // Porta com vidro lateral, marquise e degrau
+    caixa(1.1, 2.2, 0.1, madeira, 0.6, 1.3, FRENTE + 0.03)
+    caixa(0.45, 2.2, 0.1, vidro, 1.45, 1.3, FRENTE + 0.03)
+    caixa(1.8, 2.34, 0.06, escuro, 0.85, 1.3, FRENTE)
+    caixa(0.05, 0.5, 0.08, escuro, 0.98, 1.3, FRENTE + 0.1)
+    caixa(3.2, 0.14, 1.7, escuro, 0.85, 2.62, FRENTE + 0.85)
+    for (const x of [-0.6, 2.3]) caixa(0.1, 2.4, 0.1, escuro, x, 1.35, FRENTE + 1.55)
+    caixa(3.2, 0.2, 1.7, base, 0.85, 0.1, FRENTE + 0.85)
+
+    // Garagem de laje plana, colada à casa
+    const garagem = new THREE.Group()
+    garagem.position.set(LARGURA / 2 + 2.1, 0, 0.9)
+    mundo.add(garagem)
+    caixa(4.2, 2.8, 4.9, parede, 0, 1.4, 0, garagem)
+    caixa(4.5, 0.22, 5.2, escuro, 0, 2.9, 0, garagem)
+    const portao = material(0x4a505c, 0.5, 0.4)
+    caixa(3.3, 2.2, 0.08, portao, 0, 1.15, 2.46, garagem)
+    for (let i = 1; i < 5; i++) caixa(3.3, 0.03, 0.1, escuro, 0, i * 0.44 + 0.05, 2.47, garagem)
+
+    // Telhado
+    const agua = Math.hypot(SUBIDA, MEIA_AGUA)
+    const telha = material(0x3b414d, 0.7, 0.1)
+    aguas.forEach((grupo, indice) => {
+      const lado = indice === 0 ? 1 : -1
+      caixa(LARGURA + 0.9, 0.16, agua + 0.5, telha, 0, 0, 0, grupo)
+      // Beiral branco e calha
+      caixa(LARGURA + 0.9, 0.22, 0.06, parede, 0, -0.08, lado * (agua / 2 + 0.25), grupo)
+      caixa(LARGURA + 0.9, 0.1, 0.14, escuro, 0, -0.02, lado * (agua / 2 + 0.33), grupo)
+    })
+    caixa(LARGURA + 0.94, 0.14, 0.36, escuro, 0, PAREDE + 1.68, 0)
+
+    // Painéis
+    const mapa = texturaDoPainel()
+    celula.map = mapa
+    celula.emissiveMap = mapa
+    const quadro = material(0xdfe5ec, 0.35, 0.8)
+    const geometriaDoQuadro = new THREE.BoxGeometry(1.04, 0.05, 1.78)
+    const geometriaDaCelula = new THREE.BoxGeometry(0.98, 0.03, 1.72)
+    criarPaineis(() => {
+      const painel = new THREE.Group()
+      por(geometriaDoQuadro, quadro, 0, 0, 0, painel)
+      por(geometriaDaCelula, celula, 0, 0.02, 0, painel)
+      return painel
+    })
+
+    // Inversor, medidor, descida do telhado e poste da rua
+    const inversor = new THREE.Group()
+    inversor.position.set(-LARGURA / 2 - 0.1, 1.45, 2.9)
+    mundo.add(inversor)
+    caixa(0.2, 0.8, 0.6, material(0xf4f6f8, 0.4, 0.1), 0, 0, 0, inversor)
+    caixa(0.03, 0.08, 0.3, led, -0.11, 0.2, 0, inversor)
+    caixa(0.2, 0.55, 0.42, escuro, 0, -0.05, -0.75, inversor)
+    por(new THREE.TubeGeometry(descida, 12, 0.035, 6), escuro, 0, 0, 0)
+
+    const poste = new THREE.Group()
+    poste.position.set(-14.4, 0, POSTE_Z)
+    mundo.add(poste)
+    const madeiraDoPoste = material(0x6b5644, 0.9)
+    por(new THREE.CylinderGeometry(0.13, 0.17, 7.4, 10), madeiraDoPoste, 0, 3.7, 0, poste)
+    caixa(2.2, 0.14, 0.14, madeiraDoPoste, 0, 6.9, 0, poste)
+
+    // Jardim
+    const copa = [material(0x3f8f4a, 0.9), material(0x4ea457, 0.9), material(0x347a41, 0.9)]
+    const tronco = material(0x6e4f37, 0.9)
+    const arvore = (x: number, z: number, escala: number, pai: THREE.Object3D = mundo) => {
+      const pe = new THREE.Group()
+      pe.position.set(x, 0, z)
+      pe.scale.setScalar(escala)
+      pai.add(pe)
+      por(new THREE.CylinderGeometry(0.16, 0.24, 2.2, 10), tronco, 0, 1.1, 0, pe)
+      const folhagem = new THREE.Group()
+      folhagem.position.y = 2.2
+      pe.add(folhagem)
+      const bolas: [number, number, number, number][] = [
+        [0, 0.9, 0, 1.25],
+        [0.75, 0.45, 0.2, 0.9],
+        [-0.7, 0.5, -0.25, 0.95],
+        [0.1, 0.4, -0.75, 0.85],
+        [-0.1, 1.55, 0.15, 0.8],
+      ]
+      bolas.forEach(([bx, by, bz, raio], i) => por(new THREE.IcosahedronGeometry(raio, 2), copa[i % copa.length], bx, by, bz, folhagem))
+      balancam.push({ objeto: folhagem, fase: x * 0.7 + z })
+    }
+    for (const [x, z, escala] of TERRENO.arvores) arvore(x, z, escala)
+
+    // Cerca-viva nas divisas e canteiros na frente da casa
+    const sebe = material(0x3c7f45, 0.95)
+    caixa(0.9, 1.2, 19, sebe, -13.4, 0.6, -0.6)
+    caixa(0.9, 1.2, 19, sebe, 13.4, 0.6, -0.6)
+    caixa(27.7, 1.2, 0.9, sebe, 0, 0.6, -10.1)
+    const arbusto = material(0x4b9552, 0.95)
+    const flores = [material(0xff7a59, 0.7), material(0xffd166, 0.7), material(0xffffff, 0.7)]
+    for (const [x, z] of TERRENO.moitas) {
+      const moita = por(new THREE.IcosahedronGeometry(0.55, 2), arbusto, x, 0.4, z)
+      moita.scale.set(1.2, 0.8, 1)
+      for (let i = 0; i < 4; i++) {
+        const flor = por(new THREE.SphereGeometry(0.08, 8, 6), flores[i % 3], x - 0.45 + i * 0.3, 0.78 + (i % 2) * 0.05, z + 0.25)
+        flor.castShadow = false
+      }
+    }
+
+    // Vizinhança
+    for (const [x, z, giro, corDaParede, corDoTelhado, comArvore] of TERRENO.vizinhas) {
+      const grupo = new THREE.Group()
+      grupo.position.set(x, 0, z)
+      grupo.rotation.y = giro
+      mundo.add(grupo)
+      const mat = material(corDaParede, 0.9)
+      caixa(9, 2.9, 7, mat, 0, 1.45, 0, grupo)
+      for (const lado of [1, -1]) {
+        const placa = caixa(9.8, 0.16, 4.2, material(corDoTelhado, 0.8), 0, 3.55, lado * 1.85, grupo)
+        placa.rotation.x = lado * 0.38
+      }
+      caixa(1, 2, 0.08, escuro, 1.2, 1, 3.52, grupo)
+      caixa(2, 1.2, 0.08, vidro, -2, 1.7, 3.52, grupo)
+      if (comArvore) arvore(-6.5, 4.5, 0.9, grupo)
+    }
+
+    // Postes de luz da rua, que acendem quando escurece
+    for (const x of TERRENO.luminarias) {
+      const luminaria = new THREE.Group()
+      luminaria.position.set(x, 0, 10.3)
+      mundo.add(luminaria)
+      por(new THREE.CylinderGeometry(0.07, 0.09, 5, 8), escuro, 0, 2.5, 0, luminaria)
+      caixa(0.1, 0.1, 1.5, escuro, 0, 4.95, 0.7, luminaria)
+      caixa(0.34, 0.1, 0.6, lampada, 0, 4.88, 1.3, luminaria)
+    }
+
+    // Carros
+    const pneu = material(0x17191d, 0.9)
+    const vidroDoCarro = material(0x1e2a36, 0.1, 0.6)
+    porCarros((cor) => {
+      const grupo = new THREE.Group()
+      mundo.add(grupo)
+      const lataria = material(cor, 0.35, 0.5)
+      caixa(4.1, 0.62, 1.76, lataria, 0, 0.62, 0, grupo)
+      caixa(2.3, 0.52, 1.56, vidroDoCarro, -0.15, 1.16, 0, grupo)
+      caixa(2.34, 0.06, 1.6, lataria, -0.15, 1.44, 0, grupo)
+      for (const x of [-1.3, 1.3])
+        for (const z of [-0.82, 0.82]) {
+          const roda = por(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 16), pneu, x, 0.34, z, grupo)
+          roda.rotation.x = Math.PI / 2
+        }
+      caixa(0.06, 0.16, 1.4, lampada, 2.06, 0.7, 0, grupo)
+      return grupo
+    })
+  }
+
+  // O arquivo de modelos e o leitor dele só são baixados aqui, depois que a página já abriu.
+  // A cena só aparece (data-pronta) com a casa montada, de um jeito ou de outro.
+  let destruida = false
+  import('three/addons/loaders/GLTFLoader.js')
+    .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(ENDERECO_DOS_MODELOS))
+    .then((arquivo) => {
+      if (!destruida) montarModelos(arquivo.scene)
+    })
+    .catch(() => {
+      if (!destruida) montarFormasSimples()
+    })
+    .then(() => {
+      if (destruida) return
+      montada = true
+      definirPaineis(pedidos)
+    })
 
   // ---------- Horizonte: morros, nuvens e o disco do sol ----------
   const morro = material(0x4f8a52, 1)
@@ -708,7 +850,7 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
 
     renderizador.render(cena, camera)
     // Avisa a página de que a cena já tem o que mostrar, para ela surgir sem tranco
-    if (!canvas.dataset.pronta) canvas.dataset.pronta = 'sim'
+    if (montada && !canvas.dataset.pronta) canvas.dataset.pronta = 'sim'
   }
   renderizador.setAnimationLoop(desenhar)
 
@@ -719,6 +861,7 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
       pose = POSES[Math.max(0, Math.min(POSES.length - 1, indice))]
     },
     destruir() {
+      destruida = true
       renderizador.setAnimationLoop(null)
       observadorDeTamanho.disconnect()
       observadorDeVisibilidade.disconnect()
@@ -729,10 +872,13 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
       cena.traverse((objeto) => {
         if (objeto instanceof THREE.Mesh) {
           objeto.geometry.dispose()
-          for (const mat of [objeto.material].flat()) mat.dispose()
+          for (const mat of [objeto.material].flat()) {
+            // As texturas vêm do arquivo de modelos (ou do desenho das células, nas formas simples)
+            ;(mat as THREE.MeshStandardMaterial).map?.dispose()
+            mat.dispose()
+          }
         }
       })
-      mapa.dispose()
       mapaDoHalo.dispose()
       halo.material.dispose()
       cena.environment?.dispose()
