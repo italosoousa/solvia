@@ -49,7 +49,7 @@ const COLUNAS = 9
 /** O poste fica fora da cerca, ao lado da casa: na abertura em tela larga ele aparece à direita do título e da ficha. */
 const POSTE_Z = 3
 /** As peças da cena, modeladas no Blender por scripts/modelos.py. Em subpasta (GitHub Pages) o endereço leva o prefixo. */
-const ENDERECO_DOS_MODELOS = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/modelos/cena.glb`
+export const ENDERECO_DOS_MODELOS = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/modelos/cena.glb`
 
 const material = (cor: number, aspereza = 0.8, metal = 0) =>
   new THREE.MeshStandardMaterial({ color: cor, roughness: aspereza, metalness: metal })
@@ -656,7 +656,8 @@ export function criarCenaSolar(canvas: HTMLCanvasElement, menosMovimento: boolea
     })
   }
 
-  // O arquivo de modelos e o leitor dele só são baixados aqui, depois que a página já abriu.
+  // O leitor dos modelos só é baixado aqui, depois que a página já abriu. O arquivo em si já vem a caminho:
+  // o Palco pede ao navegador para adiantar o download, e este pedido aproveita o que já chegou.
   // A cena só aparece (data-pronta) com a casa montada, de um jeito ou de outro.
   let destruida = false
   import('three/addons/loaders/GLTFLoader.js')

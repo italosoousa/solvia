@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { criarCenaSolar, type CenaSolar } from '@/cena/cenaSolar'
+import { preload } from 'react-dom'
+import { criarCenaSolar, ENDERECO_DOS_MODELOS, type CenaSolar } from '@/cena/cenaSolar'
 
 interface Props {
   paineis: number
@@ -15,6 +16,10 @@ interface Props {
 export function Palco({ paineis, hora, pose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const cena = useRef<CenaSolar | null>(null)
+
+  // O arquivo da casa começa a baixar junto com a página, sem esperar o JavaScript chegar e rodar.
+  // Prioridade baixa: numa rede fraca ele não passa na frente do código que faz o simulador funcionar.
+  preload(ENDERECO_DOS_MODELOS, { as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low' })
 
   useEffect(() => {
     if (!canvas.current) return

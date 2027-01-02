@@ -962,6 +962,11 @@ def principal():
         export_all_vertex_colors=False,
         export_draco_mesh_compression_enable=False,
     )
+    # Deixa o arquivo mais leve para baixar (scripts/enxugar.py explica o que muda)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from enxugar import enxugar
+
+    enxugar(SAIDA)
     print(f'Modelos em {SAIDA}: {os.path.getsize(SAIDA) / 1024:.0f} KB')
     if PREVIA:
         previa(PREVIA)

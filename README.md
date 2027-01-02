@@ -10,8 +10,9 @@ com a simulação já escrita.
 - `lib/conteudo.ts`: projetos, etapas, equipamentos, depoimentos, dúvidas e as fotos (Unsplash, ilustrativas).
 - `cena/cenaSolar.ts`: a cena em Three.js: o terreno, a rua, o sol, os fios e tudo o que se mexe.
 - `scripts/modelos.py`: a casa, o painel, o poste, o jardim, os carros e as vizinhas, modelados no Blender e
-  exportados para `public/modelos/cena.glb`, que a cena carrega depois que a página abre (se o arquivo não
-  carregar, ela monta as mesmas peças em formas simples).
+  exportados para `public/modelos/cena.glb`, que começa a baixar junto com a página (se o arquivo não
+  carregar, a cena monta as mesmas peças em formas simples).
+- `scripts/enxugar.py`: deixa esse arquivo mais leve para baixar; o `modelos.py` já o chama no fim.
 - `componentes/Simulador.tsx`: a ficha, os resultados e a ligação entre rolagem, hora do dia e ângulo da câmera.
 - `app/globals.css`: as cores e a letra da marca ficam nas variáveis do começo do arquivo.
 
